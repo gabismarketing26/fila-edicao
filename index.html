@@ -4,10 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.clickup.com; img-src https: data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.clickup.com; img-src 'self' https: data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#fafaf9">
+<meta name="apple-mobile-web-app-title" content="Fila">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Fila da Isabelle</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
 <style>
@@ -188,6 +193,12 @@ body { margin: 0; }
 .login input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
 .login .entrar { border: 0; border-radius: 8px; background: var(--accent); color: #fff; font: 600 14px var(--font-sans); padding: 11px; cursor: pointer; }
 .login .entrar:disabled { opacity: .6; cursor: default; }
+.instalar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-radius: 10px; font-size: 13px;
+  background: var(--accent-bg); color: var(--accent-hover); border: 1px solid #bfdbfe; }
+.instalar span { flex: 1 1 200px; }
+.instalar button { border: 0; border-radius: 8px; padding: 7px 12px; font: 600 13px var(--font-sans); cursor: pointer; }
+.instalar .sim { background: var(--accent); color: #fff; }
+.instalar .nao { background: transparent; color: var(--accent-hover); }
 .login .seguro { font-size: 12px; color: var(--text-subtle); border-top: 1px solid var(--border); padding-top: 12px; }
 </style>
 </head>
@@ -196,6 +207,7 @@ body { margin: 0; }
 <div class="wrap" id="tela-login" hidden>
   <form class="login" id="form-login" autocomplete="off">
     <h1>Fila da Isabelle</h1>
+    <div class="instalar" id="instalar-login" hidden></div>
     <p>Entre com a sua conta do ClickUp. É só uma vez neste aparelho.</p>
     <ol>
       <li>Abra <a href="https://app.clickup.com/settings/apps" target="_blank" rel="noopener">ClickUp → Configurações → Apps</a>.</li>
@@ -224,6 +236,7 @@ body { margin: 0; }
       </div>
     </div>
     <div class="aviso" id="aviso" role="status" hidden></div>
+    <div class="instalar" id="instalar" hidden></div>
 
     <div class="painel">
       <div class="linha-filtros">
@@ -630,6 +643,33 @@ $("form-login").addEventListener("submit", async e => {
     er.hidden = false;
   } finally { b.disabled = false; b.textContent = "Entrar"; }
 });
+
+/* ───────── Instalar na tela inicial ───────── */
+const UA = navigator.userAgent || "";
+const instalado = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const iOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const dentroDeApp = /WhatsApp|Instagram|FBAN|FBAV|FB_IAB|Line\/|; wv\)/.test(UA);
+let pedidoInstalar = null;
+function dicaInstalar() {
+  if (instalado || ls.get("fila-instalar-ok", false)) { ["instalar", "instalar-login"].forEach(id => $(id).hidden = true); return; }
+  let html = "";
+  if (dentroDeApp) html = `<span>Para instalar como app, abra este link no ${iOS ? "Safari" : "Chrome"}: toque nos três pontinhos (ou no ícone de compartilhar) e escolha <b>Abrir no ${iOS ? "Safari" : "navegador"}</b>.</span>`;
+  else if (pedidoInstalar) html = `<span>Instale a fila na tela inicial para abrir como app.</span><button type="button" class="sim" data-acao="instalar">Instalar</button>`;
+  else if (iOS) html = `<span>Para instalar: no Safari, toque em <b>Compartilhar</b> (quadrado com seta) e depois em <b>Adicionar à Tela de Início</b>.</span>`;
+  else return;
+  html += `<button type="button" class="nao" data-acao="fechar">Agora não</button>`;
+  ["instalar", "instalar-login"].forEach(id => { $(id).innerHTML = html; $(id).hidden = false; });
+}
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedidoInstalar = e; dicaInstalar(); });
+addEventListener("appinstalled", () => { ls.set("fila-instalar-ok", true); dicaInstalar(); });
+document.addEventListener("click", async e => {
+  const b = e.target.closest(".instalar button"); if (!b) return;
+  if (b.dataset.acao === "instalar" && pedidoInstalar) { pedidoInstalar.prompt(); const r = await pedidoInstalar.userChoice; pedidoInstalar = null; if (r.outcome === "accepted") ls.set("fila-instalar-ok", true); }
+  else ls.set("fila-instalar-ok", true);
+  dicaInstalar();
+});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+dicaInstalar();
 if (TOKEN) entrar(TOKEN).catch(e => sair(e instanceof ErroAuth ? "A chave do ClickUp não vale mais. Entre de novo." : "Não consegui falar com o ClickUp. Entre de novo."));
 else mostrar("login");
 </script>
