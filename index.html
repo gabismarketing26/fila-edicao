@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.clickup.com; img-src https: data:; base-uri 'none'; form-action 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#fafaf9">
+<title>Fila da Isabelle</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
+<style>
+/* Identidade do IV Hub (apps/web/app/globals.css): tema claro, pedra + azul cobalto, hairline 1px, sem sombra decorativa.
+   Cor dos status = cor oficial do ClickUp (vem no JSON em statusCores). Layout: fila vertical por faixa de urgência. */
+:root {
+  color-scheme: light;
+  --canvas: #fafaf9; --surface: #ffffff; --border: #e7e5e4; --border-hover: #d6d3d1;
+  --text: #1c1917; --text-muted: #57534e; --text-subtle: #78716c;
+  --accent: #2563eb; --accent-hover: #1d4ed8; --accent-bg: #eff6ff;
+  --ok-bg: #dcfce7; --ok-fg: #166534; --warn-bg: #fef3c7; --warn-fg: #92400e;
+  --danger-bg: #fee2e2; --danger-fg: #991b1b; --neutral-bg: #f5f5f4; --neutral-fg: #78716c;
+  --font-sans: "Plus Jakarta Sans", "Inter", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, Menlo, monospace;
+}
+* { scrollbar-width: thin; scrollbar-color: #d6d3d1 transparent; }
+body { background: var(--canvas); color: var(--text); font-family: var(--font-sans); font-size: 14px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 28px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 24px; }
+
+/* Cabeçalho */
+header { display: flex; flex-direction: column; gap: 16px; }
+.topo { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.topo h1 { font-size: 28px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 700; margin: 0; }
+.topo p { margin: 4px 0 0; color: var(--text-muted); font-size: 13px; max-width: 60ch; }
+.atualizado { font: 500 11px var(--font-mono); color: var(--text-subtle); white-space: nowrap; }
+.sync { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.btn-sync { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font: 600 13px var(--font-sans); cursor: pointer; min-height: 38px; transition: border-color .15s; }
+.btn-sync:hover:not(:disabled) { border-color: var(--border-hover); background: var(--canvas); }
+.btn-sync:disabled { color: var(--text-subtle); cursor: default; }
+.btn-sync:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn-sync .ico { font-size: 15px; line-height: 1; color: var(--accent); display: inline-block; }
+.btn-sync.girando .ico { animation: gira .8s linear infinite; }
+@keyframes gira { to { transform: rotate(360deg); } }
+.aviso { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; font-size: 13px;
+  background: var(--accent-bg); color: var(--accent-hover); border: 1px solid #bfdbfe; }
+.aviso.erro { background: var(--danger-bg); color: var(--danger-fg); border-color: #fecaca; }
+.aviso.neutro { background: var(--neutral-bg); color: var(--text-muted); border-color: var(--border); }
+.mud { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: #fff; }
+.mud.st { background: var(--accent-bg); color: var(--accent-hover); font-weight: 600; }
+.card.destaque { border-color: var(--accent); border-left-color: var(--sc); }
+
+.painel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+.rotulo { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-subtle); }
+
+.linha-filtros { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.resumo { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  text-decoration: none; background: var(--u-bg); color: var(--u-fg); }
+.chip b { font: 600 13px var(--font-mono); }
+.seg-group { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; padding: 2px; background: var(--neutral-bg); }
+.seg { border: 0; background: transparent; color: var(--text-muted); border-radius: 6px; padding: 6px 12px; font: 600 13px var(--font-sans); cursor: pointer; }
+.seg[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
+.seg:focus-visible, .nv:focus-visible, .btn:focus-visible, .limpar:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Níveis de prioridade por status */
+.niveis { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+button.nv { font: inherit; text-align: left; cursor: pointer; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px;
+  position: relative; overflow: hidden; transition: border-color .15s, background .15s; }
+button.nv::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--sc); }
+button.nv:hover:not(:disabled) { border-color: var(--border-hover); background: var(--canvas); }
+button.nv[aria-pressed="true"] { border-color: var(--text); background: var(--canvas); }
+button.nv:disabled { opacity: .5; cursor: default; }
+.nv-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.pn { font: 600 11px var(--font-mono); padding: 1px 6px; border-radius: 4px; background: var(--sc); color: var(--sc-fg); }
+.nv-q { font: 600 20px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
+.nv-t { font-weight: 700; font-size: 13px; line-height: 1.3; }
+.nv-d { font-size: 11px; color: var(--text-subtle); line-height: 1.35; }
+.selinfo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; color: var(--text-muted); }
+.selinfo b { color: var(--text); }
+.stchips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.stchip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--sc); background: var(--surface); color: var(--text);
+  border-radius: 999px; padding: 4px 10px; font: 600 12px var(--font-sans); cursor: pointer; min-height: 30px; }
+.stchip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--sc); }
+.stchip b { font: 600 12px var(--font-mono); }
+.stchip[aria-pressed="true"] { background: var(--sc); color: var(--sc-fg); }
+.stchip[aria-pressed="true"]::before { background: var(--sc-fg); }
+.stchip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.limpar { border: 1px solid var(--border); background: var(--surface); color: var(--accent); border-radius: 8px; padding: 4px 10px; font: 600 12px var(--font-sans); cursor: pointer; }
+
+/* Faixas */
+main { display: flex; flex-direction: column; gap: 28px; }
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+section.faixa { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.faixa-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.faixa-head h2 { font-size: 16px; font-weight: 700; margin: 0; }
+.faixa-head .tag-u { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--u-bg); color: var(--u-fg); }
+.faixa-head .regra { color: var(--text-subtle); font-size: 12px; }
+.faixa-head .n { margin-left: auto; font: 600 12px var(--font-mono); color: var(--text-muted); }
+.vazio { color: var(--text-subtle); font-size: 13px; padding: 4px 0; }
+
+/* Card */
+.card { position: relative; display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: center;
+  background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--sc); border-radius: 10px; padding: 12px 14px; transition: border-color .15s; }
+.card:hover { border-color: var(--border-hover); border-left-color: var(--sc); }
+.data { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0; border-radius: 8px; background: var(--u-bg); color: var(--u-fg); }
+.data .d { font: 600 20px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
+.data .q { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.corpo { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.stline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.stbadge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 4px; border-radius: 6px;
+  background: var(--sc); color: var(--sc-fg); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.stbadge .pn { background: var(--sc-fg); color: var(--sc); }
+.cliente { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--text-subtle); }
+.cliente .q { color: var(--u-fg); }
+.nome { font-weight: 600; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--text-subtle); }
+.tag { padding: 1px 7px; border-radius: 999px; background: var(--accent-bg); color: var(--accent); font-weight: 600; font-size: 11px; }
+.tag.alerta { background: var(--warn-bg); color: var(--warn-fg); }
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 8px; background: var(--accent); color: #fff;
+  font: 600 13px var(--font-sans); text-decoration: none; white-space: nowrap; }
+.btn:hover { background: var(--accent-hover); }
+.card .btn::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+.duo .card { grid-template-columns: 56px 1fr; }
+.duo .card .acao { grid-column: 1 / -1; }
+.duo .card .btn { width: 100%; justify-content: center; }
+
+/* Antigas */
+details.revisar { border: 1px dashed var(--border-hover); border-radius: 10px; padding: 12px 14px; background: var(--surface); }
+details.revisar summary { cursor: pointer; font-weight: 700; }
+details.revisar summary small { color: var(--text-subtle); font-weight: 400; margin-left: 6px; }
+.lista-rev { display: flex; flex-direction: column; margin-top: 10px; }
+.rev { display: grid; grid-template-columns: 64px 1fr auto; gap: 10px; align-items: center; font-size: 13px; padding: 7px 0; border-top: 1px solid var(--border); }
+.rev .dd { font: 500 12px var(--font-mono); color: var(--text-subtle); }
+.rev .nm { min-width: 0; overflow-wrap: anywhere; }
+.rev .nm small { display: flex; align-items: center; gap: 6px; color: var(--text-subtle); }
+.rev .nm small i { width: 8px; height: 8px; border-radius: 2px; background: var(--sc); flex: none; }
+.rev a { color: var(--accent); font-weight: 600; text-decoration: none; }
+
+.nota { font-size: 12px; color: var(--text-subtle); border-top: 1px solid var(--border); padding-top: 14px; display: flex; flex-direction: column; gap: 4px; }
+.nota strong { color: var(--text-muted); }
+
+@media (max-width: 960px) { .niveis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .duo { grid-template-columns: 1fr; } }
+@media (max-width: 560px) {
+  .wrap { padding-block: 16px 40px; gap: 18px; }
+  .topo h1 { font-size: 22px; } .topo p { display: none; }
+  .topo { align-items: center; } .topo > div:first-child { flex: 1; }
+  .sync { align-items: flex-end; } .btn-sync { padding: 8px 12px; }
+  .painel { padding: 12px; gap: 12px; }
+  .linha-filtros { flex-direction: column; align-items: stretch; }
+  .resumo { display: grid; grid-template-columns: 1fr 1fr; }
+  .chip { justify-content: space-between; border-radius: 8px; padding: 8px 10px; }
+  .seg-group { display: grid; grid-template-columns: 1fr 1fr; } .seg { padding: 9px 6px; }
+  .niveis { display: flex; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; }
+  button.nv { flex: 0 0 auto; min-width: 128px; scroll-snap-align: start; padding: 9px 10px; gap: 4px; }
+  .nv-d { display: none; } .nv-q { font-size: 17px; }
+  .faixa-head .regra { flex-basis: 100%; order: 3; }
+  .card, .duo .card { grid-template-columns: 48px 1fr; gap: 10px; padding: 10px 46px 10px 10px; }
+  .data .d { font-size: 17px; }
+  .stbadge { font-size: 11px; }
+  .card .acao, .duo .card .acao { position: absolute; top: 8px; right: 8px; grid-column: auto; }
+  .card .btn, .duo .card .btn { width: 32px; height: 32px; padding: 0; justify-content: center; }
+  .card .btn .bt { display: none; }
+  .rev { grid-template-columns: 52px 1fr; } .rev a { grid-column: 2; padding: 4px 0; }
+  details.revisar summary small { display: block; margin: 4px 0 0; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+body { margin: 0; }
+.usuario { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-subtle); }
+.usuario button { border: 0; background: none; color: var(--accent); font: 600 12px var(--font-sans); cursor: pointer; padding: 4px 0; }
+.progresso { font: 500 11px var(--font-mono); color: var(--text-subtle); }
+/* Login */
+.login { max-width: 440px; margin: 8vh auto 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+.login h1 { font-size: 22px; margin: 0; letter-spacing: -0.02em; }
+.login p { margin: 0; color: var(--text-muted); font-size: 13px; }
+.login ol { margin: 0; padding-left: 20px; color: var(--text-muted); font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.login a { color: var(--accent); font-weight: 600; }
+.login label { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.login input { font: 500 14px var(--font-mono); padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; width: 100%; box-sizing: border-box; }
+.login input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.login .entrar { border: 0; border-radius: 8px; background: var(--accent); color: #fff; font: 600 14px var(--font-sans); padding: 11px; cursor: pointer; }
+.login .entrar:disabled { opacity: .6; cursor: default; }
+.login .seguro { font-size: 12px; color: var(--text-subtle); border-top: 1px solid var(--border); padding-top: 12px; }
+</style>
+</head>
+<body>
+
+<div class="wrap" id="tela-login" hidden>
+  <form class="login" id="form-login" autocomplete="off">
+    <h1>Fila da Isabelle</h1>
+    <p>Entre com a sua conta do ClickUp. É só uma vez neste aparelho.</p>
+    <ol>
+      <li>Abra <a href="https://app.clickup.com/settings/apps" target="_blank" rel="noopener">ClickUp → Configurações → Apps</a>.</li>
+      <li>Em <b>API Token</b>, clique em <b>Generate</b> (ou <b>Copy</b>, se já existir).</li>
+      <li>Cole aqui embaixo. Começa com <span class="mono">pk_</span>.</li>
+    </ol>
+    <label for="token">Chave do ClickUp (API Token)</label>
+    <input id="token" type="password" placeholder="pk_..." required spellcheck="false" autocapitalize="off">
+    <button class="entrar" id="btn-entrar" type="submit">Entrar</button>
+    <div class="aviso erro" id="erro-login" role="alert" hidden></div>
+    <div class="seguro">A chave fica guardada só neste navegador e é usada só para ler as suas tarefas direto no ClickUp. Nada passa por outro servidor. Para remover, toque em <b>Sair</b>.</div>
+  </form>
+</div>
+
+<div class="wrap" id="tela-fila" hidden>
+  <header>
+    <div class="topo">
+      <div>
+        <h1 id="titulo">Fila da Isabelle</h1>
+        <p>Vídeos que estão com você: responsável hoje, já foi responsável, segue, foi mencionada ou comentou. A ordem junta data de publicação e status. Abra a tarefa e atualize o status no ClickUp.</p>
+      </div>
+      <div class="sync">
+        <button type="button" class="btn-sync" id="btn-atualizar"><span class="ico" aria-hidden="true">↻</span><span id="btn-atualizar-txt">Atualizar</span></button>
+        <span class="atualizado" id="gerado" aria-live="polite">Carregando…</span>
+        <span class="usuario"><span id="quem"></span>·<button type="button" id="btn-sair">Sair</button></span>
+      </div>
+    </div>
+    <div class="aviso" id="aviso" role="status" hidden></div>
+
+    <div class="painel">
+      <div class="linha-filtros">
+        <div class="resumo" id="resumo"></div>
+        <div class="seg-group" role="group" aria-label="O que mostrar">
+          <button class="seg" data-f="dela" aria-pressed="true">Só o que está comigo</button>
+          <button class="seg" data-f="tudo" aria-pressed="false">Tudo meu</button>
+        </div>
+      </div>
+      <div class="rotulo">Prioridade por status · toque para filtrar</div>
+      <div class="niveis" id="niveis"></div>
+      <div class="selinfo" id="selinfo" hidden></div>
+    </div>
+  </header>
+
+  <main id="fila"></main>
+
+  <div class="nota">
+    <div><strong>Ordem:</strong> em Hoje, Atrasados e Até 3 dias, o status vem primeiro (P1 → P7) e depois a data. Em Próximos (a partir de 4 dias adiante), a data vem primeiro e o status desempata. Ao tocar num card de status, a lista fica só com ele, em ordem de data de publicação.</div>
+    <div><strong>Quem entra:</strong> responsável hoje; responsável removida (o ClickUp não mostra o histórico pela API, então a página guarda as tarefas em que você já apareceu como responsável, e usa o "seguir tarefa", que fica quando alguém é removido); mencionada; comentou ou enviou link.</div>
+    <div><strong>"Só o que está comigo"</strong> = P1 a P5 (aprovar vídeo, correção/ajuste na plataforma, edição, material, delegar), exceto se a tarefa hoje estiver com outra pessoa. <strong>Com o cliente</strong> (aguardando aprovação, aprv client/agd post) só volta quando o status muda para ajuste na plataforma ou corrigir vídeo. P7 mostra etapas anteriores à edição só quando você é a responsável hoje. Cores dos status iguais às do ClickUp. Data de referência: campo "Data de publicação". A página se atualiza sozinha a cada 5 minutos enquanto está aberta.</div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ───────── Configuração (IV Agency) ───────── */
+const TEAM = "9013260307";
+const ISABELLE = 94010608;
+const F_PUB = "7f39b5d1-054c-4a09-882f-b812b3d9df5f";   // campo "Data de publicação" (o due date não é confiável)
+const DIAS_ATRAS = 7, DIAS_FRENTE = 45;
+const FECHADOS = new Set(["publicado/agendado", "cancelado", "idéia não aprovada", "ideia não aprovada"]);
+const ACAO = new Set(["editar vídeo", "editar video", "corrigir vídeo", "corrigir edição", "ajuste na plataforma",
+  "aprovar vídeo (isa)", "aprovar video", "delegar vídeo", "delegar video", "solicitar material (sup)", "solicitação de material"]);
+const STATUS_APROVAR = new Set(["aprovar vídeo (isa)", "aprovar video"]);
+const AGUARDANDO = new Set(["aguardando aprovação", "mandar para aprovação"]);
+const PRONTO = new Set(["aprv client/agd post"]);
+const ESCANEAR = new Set([...ACAO, ...AGUARDANDO, ...PRONTO]);
+const SPACE_CLIENTES = "90131085969";
+// status próprios de listas (fora dos espaços) já vistos nas tarefas dela; a revisão diária acrescenta novos
+const STATUS_LISTAS = ["ideia de post", "aguardando gravação"];
+// tarefas em que a Isabelle já foi responsável (leituras de 30/11 a 01/12); a página continua acrescentando
+const SEED_ISABELLE = ["17tpepcfeme","17tpepcfemh","17tpepcfemk","17tpepcfemm","17tpepcfg8q","17tpepcg7e1","17tpepch85j","17tpepchbuw","17tpepchc6g","17tpepche46","17tpepche6k","17tpepchetb","17tpepchffd","17tpepchfg0","17tpepchyff","17tpepcj1r5","17tpepcj4jg","17tpepcj4nx","17tpepcj8t6","17tpepcj902","17tpepcjd25","17tpepcjd98","17tpepcjhjx","17tpepcjrwc","17tpepck3np","17tpepckruu","17tpepckrv8","17tpepcm5bd","17tpepcmn3j","17tpepcmrd8","17tpepcmrt8","17tpepcmt0x","17tpepcn161","17tpepcn23e","17tpepcn5c5","17tpepcnt27","17tpepcnt3b","17tpepcnxn5","17tpepcp167","17tpepcp1da","17tpepcpk5z","17tpepcpk6j","17tpepcpknu","17tpepcpkwu","17tpepcpm12","17tpepcpq41","17tpepcprqh","17tpepcqd3b","17tpepcqd3g","17tpepcqebj","17tpepcqequ","17tpepcqkny","17tpepcqkua","17tpepcqkwm","17tpepcqm0x","17tpepcqmdp","17tpepcqme8","17tpepcqmq2","17tpepcqq89","17tpepcqq8p","17tpepcr36m","17tpepcr37a","17tpepcr44a","17tpepcrb3g","17tpepcrb5w","17tpepcrcq0","17tpepcrfw7","17tpepct8b2","17tpepct906","17tpepctxd2","17tpepctxv4","17tpepctxy8","17tpepcty26","17tpepctzgv","17tpepctzgw","17tpepcu1ru","17tpepcu4gx","17tpepcu4yc","17tpepcu9j9","17tpepcuddv","17tpepcudgz","17tpepcudj8","17tpepcvc3q","17tpepcvc3r","17tpepcvg0a","17tpepcvt8e","17tpepcvtdz","17tpepcwav0","17tpepcwcem","17tpepcwcnw","17tpepcwwkr","17tpepcxf6v","17tpepcxf6y","17tpepcxffk","17tpepcxfgd","17tpepcxg1g","17tpepcxpqj","17tpepcxpqq","17tpepcxpqv","17tpepcxz4k","17tpepcyrmh","17tpepcyuu7","17tpepcyuu8","17tpepcyvrr","17tpepcyvrv","17tpepcz201","17tpepd00j0","17tpepd0b75","17tpepd0x71","17tpepd0zn6","17tpepd0zn8","17tpepd0zyg","17tpepd14m7","17tpepd16c8","17tpepd1ych","17tpepd1yd9","17tpepd25vd","17tpepd25w8","17tpepd2ayg","17tpepd2rv7","17tpepd2tz0","17tpepd2u53","17tpepd2ua6","17tpepd306t","17tpepd30f6","17tpepd30g0","17tpepd312j","17tpepd32be","17tpepd32wa","17tpepd33eu","17tpepd3745","17tpepd3qa9","17tpepd486v","17tpepd4874","17tpepd4887","17tpepd4892","17tpepd4p03","17tpepd4p1u","17tpepd4zdv","17tpepd57r3","17tpepd5864","17tpepd5c4b","17tpepd5cbt","17tpepd5fw0","17tpepd61u7","17tpepd62me","17tpepd632f","17tpepd632h","17tpepd63hg","17tpepd6r86","17tpepd81yc","17tpepd8h9y","17tpepd96bp","17tpepd991a","17tpepd9f6v","17tpepd9ra8","17tpepd9rcj","17tpepd9xpm","17tpepda2ur","17tpepda4yc","17tpepdak8e","17tpepdak8v","17tpepdaz6j","17tpepdb2km","17tpepdbfmj","17tpepdbgu7","86a93992k","86aak29wq","86aamft27","86aanm49j","86ab56f1b","86ab8m48f","86ab98cxt","86abfffnz","86abm5454","86abphx15","86abqg9f9","86abqjt9n","86ac002r1","86ac10nxy","86ac3nq3h","86ac61rz0","86ac61t1c","86ac7dhr4","86ac90de5","86acftw5e","86acj867j","86ack2yyd","86acn6bg2","86acq2a9d","86acq3r3f","86acq3rax","86acqt9e6","86acu82t7","86acu8fhc","86acvaxjz","86acxk8ge","86aczrwmx","86acztt9v","86ad17hvk","86ad1ncmj","86ad1ncu8","86ad1ndjf","86ad1w0v5","86ad2mzkc","86ad2qm12","86ad2u2np","86ad3kaep","86ad3wj2k","86ad420vy","86ad46p6g","86ad46r5k","86ad48pmq","86ad5kad9","86ad7ag93","86ad89d20","86ad89gcu","86ad8app2","86ad8ygp2","86ad8zwrj","86ad91rt2","86ad98800","86ad9d734","86ad9k3mm","86ad9k4k2","86ad9k4x7","86ad9pzxf","86ad9q1bq","86ada57ar","86adaa7um","86adabvpf","86adajq35","86adakbhk","86adb3vdn","86adbjzyj","86adbwk73","86adbwmjf","86adbx2w5","86adcc3p3","86adck6pp","86adcrzny","86adcxd7r","86add5dqh","86addxk8h","86addxm9u","86ade0t6c","86ade3q0k","86ade828f","86ade82z9","86ade837b","86ade848b","86ade84jv","86adedxq0","86adfn3fd","86adg1v8f","86adgga6j","86adgzt0f","86adgztb4","86adgztq7","86adh4mwm","86adh9mjg","86adh9qaw","86adhhq42","86adhxvj2","86adj8q80","86adjx0rp","86adjx0wp","86adk12x0","86adm5080","86adm69q1","86admcdjn","86admhj41","86admrr8y","86admynwk","86adn84td","86adn88nq","86adnbhdx","86adny6j8","86adq47ap","86adqb1wj","86adqkgj6","86adqn4tg","86adqz87e","86adqza59","86adqzafe","86adqzc63","86adr30gq","86adr32g6","86adr352n","86adrtpfk","86adrtwb8","86adtewpn","86adttb0b","86adu9gjm","86adufbaj","86adurcmf","86adv2fkv","86adv2gmf","86adv2ref","86adv88p5","86advjdkt","86advnj0r","86adwk0xy","86adx4e9e","86adx4mqg","86adxbp83","86adxcmtn","86adxye15","86ady24b2","86adye532","86adyfgza","86adyq6eg","86adyq74d","86adyq8u2","86adywpjy","86adzj8qz","86adzj8wq","86adzkdhe","86ae01664","86ae0nyee","86ae0tytt","86ae0vh0x","86ae108vj","86ae10b5z","86ae1tkwn","86ae25ng3","86ae26pje","86ae298jp","86ae2ez80","86ae2hyvf","86ae2hzty","86ae2j187","86ae2m6jv","86ae2njh8","86ae2qcf9","86ae2y891","86ae2ynet","86ae3047h","86ae3146z","86ae35be5","86ae35bfr","86ae3rgqw","86ae3yvyu","86ae3yykw","86ae44jg4","86ae4mgax","86ae4mj88","86ae4mk71","86ae4mm1n","86ae4wbkw","86ae4x936","86ae4xrth","86ae4z8hn","86ae4zudp","86ae50eyw","86ae540na","86ae55616","86ae556qv","86ae5bvd7","86ae5t8hz","86ae5t8tm","86ae5t9cu","86ae643ny","86ae68knp","86ae6ht3a","86ae6zg4m","86ae71wv4","86ae72hrz","86ae72ndm","86ae72x8n","86ae778k8","86ae7jh1z","86ae7ngdb","86ae7njjq","86ae7nnyg","86ae7pd3k","86ae7td6a","86ae8584q","86ae8fw05","86ae8gv3x","86ae8trhw","86ae8u27g","86ae9kbqr","86ae9qr80","86ae9qwj9","86ae9vd53","86ae9vf4e","86aea276r","86aea2yff","86aeaym2r","86aeazq46","86aeazwkm","86aeb04jg","86aeb04kw","86aebbw62","86aebtk7n","86aebtn1e","86aebtngv","86aebtnpv","86aec0jeq","86aeczyer","86aede416","86aede43b","86aede49y","86aede4af","86aedh3r3","86aedzt6e","86aedzt79","86aedzt7a","86aedztd6","86aedztdc","86aedztjp","86aedztv4","86aedztvc","86aedzutn","86aedzutq","86aedzutu","86aedzutv","86aedzutw","86aedzuu6","86aedzuub","86aedzuuc","86aedzuud","86aedzuue","86aedzwxw","86aedzx92","86aedzykd","86aee2h41","86aee2h64","86aee2h74","86aeefaga","86aeefagg","86aeefagp","86aeefah0","86aeefaha","86aeefahh","86aeefahx","86aeefaje","86aeefajz","86aeefak2","86aeefb50","86aeefbh4","86aeefbh6","86aeefbhd","86aeefbhe","86aeefbhp","86aeefbhr","86aeefbhz","86aeefbj0","86aeefbj9","86aeefcmm","86aeefer8","86aeeff7m","86aeeff86","86aeeff8a","86aeeff97","86aeeff9b","86aeeffat","86aeeffb5","86aeefj76","86aeefj7u","86aeeg01z","86aeegd91","86aeegdhu","86aeege2c","86aeegfc9","86aeegfwt","86aeegg7u","86aeeggku","86aeegj2v","86aeegjh2","86aeegjyf","86aeex5ep","86aefeaz7","86aefebwn","86aeg95u1","86aeh8byz","86aeh9q57","86aehk6a8","86aejp7cb","86aek9ty9","86aekfc7r","86aekfc8n","86aekfcz4","86aekfd3b","86aekfd4g","86aekfdb5","86aekznnn","86aemc8e8","86aemcgex","86aen3pae","86aen3uhr","86aen7e3v","86aen8mgt","86aenj4uq","86aep8wnh","86aep8wxb","86aepq09z","86aepq25b","86aepq3z9","86aepxf3w","86aepy2hk","86aeq64jy","86aeqht9k","86aeqm6ab","86aet90nc","86aet936n","86aete2rz","86aewmvzd","86aex7kp4","86aexffrt","86aeyaeta","86aeyaf7k","86aeyagxd","86aeyahhf","86aeyahm4","86aeyahpz","86aez2gdf","86aez2gea","86aezpv3v","86aezpve8","86af02x2n","86af19qhv","86af1egx1","86af1tzr4","86af29e4j","86af29f0d","86af29f3m","86af2c7px","86af2xx39","86af31v7a","86af31wrb","86af36g6v","86af37fer","86af3806w","86af3kkbm","86af42yb1","86af4x3wm","86af5urxe","86af5uwmv","86af6073h","86af710fv","86af78h9j","86af78v8r","86af7dzyx","86af8pb0x","86af8pfxq","86af8pgdf","86af8pgue","86af8phdt","86af8phrf","86af8pj97","86af8r3ta","86af8r4jw","86af8tefv","86af9aj58","86af9q516","86afa7dpc","86afa7ugq","86afa7y2c","86afawye2","86afax07p","86afax0c9","86afax0d2","86afb753n","86afdj6ty","86afdwyhf","86afdwyhg","86afdwyhj","86afdwyhk","86afdwyja","86afe67mp","86afer4ua","86aff0gvq","86aff0hje","86aff19px","86aff4x2t","86aff578v","86aff9249","86affe0mc","86affv67c","86afg2t8c","86afg2wf5","86afg2y4x","86afg2yba","86afg56xp","86afgew68","86afh7531","86afhc846","86afhcbyp","86afhccu2","86afhey2n","86afhjn83","86afhzd6r","86afj23yz","86afjegrr","86afjejw2","86afjyhxj","86afk6j9x","86afk6jtu","86afkaw98","86afkbc02","86afkcvna","86afkw48k","86afm7at9","86afmx3nt","86afngyuh","86afnh4dv","86afnh4gt","86afnj2gp","86afnj2t5","86afnz6wm","86afp3tu5","86afq424r","86afq426y","86afq42bx","86afq637d","86afq79ac","86afq7kqz","86afq7m85","86afq7mtm","86afqyb5d","86afqzr6g","86afr02z2","86afr0at4","86afra68y","86aframjd","86afrarec","86afrrexz","86afrrjmm","86aft0t7c","86afthqzn","86aftqpg6","86aftr21e","86aftzt84","86aftzta6","86aftzx26","86afu07x8","86afu1hj6","86afu3v77","86afuhfcw","86afveqyp","86afvxnkn","86afwxyjq","86afxkdkv","86afy97e9","86afyxjrr","86afyxjx4","86afyxjzx","86afzcvh5","86afzj12k","86afzj3cp","86afzuag8","86afzxt79","86ag0da8f","86ag14chx","86ag14mj7","86ag1v95v","86ag1vjay","86ag1wg0p","86ag1wj0b","86ag20c91","86ag20caa","86ag20d5z","86ag20d6j","86ag20dey","86ag27y4c","86ag2bgeh","86ag2hgu8","86ag2j55f","86ag2ra45","86ag2uz7d","86ag2x3ct","86ag33qun","86ag33r0t","86ag33rdm","86ag33zmv","86ag3402a","86ag3a1x6","86ag41dr0","86ag4304u","86ag47trw","86ag47tuj","86ag47tw4","86ag4qng5","86ag5m39d","86ag5qmq2","86ag5qmut","86ag5t2ft","86ag5zjc4","86ag65qzb","86ag66ndu","86ag6a5nc","86ag6agyb","86ag6fymf","86ag6gqhn","86ag6y1pw","86ag6y2eq","86ag7empd","86ag7kdyd","86ag7ryp4","86ag8jr74","86ag8jy30","86ag8tr4u","86ag8u3ua","86ag9j507","86aga23fn","86agagd1y","86agap725","86agapdnd","86agaph3g","86agapjh6","86agaq9fm","86agaqwbg","86agaznbp","86agb413r","86agb8bn4","86agc1c8q","86agc1y4a","86agc1y5n","86agd81zk","86agd823f","86agdke28","86agdq7dm","86agdrbxp","86agdrmz6","86age4wwn","86agehkht","86agf35kg","86agfpmk0","86agfpnfj","86agfpp8j","86agfpxmj","86agfrr08","86agh5k8j","86agj6zc6","86agj809z","86agjcpxt","86agjctjf","86agk9w78","86agk9xjh","86agkhkyz","86agm8mgb","86agmbc00","86agmbc1r","86agmmpun","86agmz0x2","86agmz19z","86agmz4tw","86agn0cba","86agn80qk","86agn81a9","86agnzyrm","86agpahmh","86agpawna","86agpb03k","86agppqcm","86agpxb1r","86agpxb5t","86agpxb94","86agpxbjz","86agq1bxg","86agqatpq","86agrewtw","86agrezzq","86agrg2e8","86agrtwr9","86agt54zc","86agtbnt5","86agtx963","86agtx9wp","86agu8zrj","86agvd2pw","86agvd6e2","86agvxd9k","86agvxgm8","86agvzzhu","86agw6h9x","86agwrn2e","86agwrtq7","86agxjzwx","86agxk1xy","86agxt2w6","86agxwjp3","86agxwk7g","86agxwzmb","86agy7j7x","86agy7jkq","86agyyrhc","86agyyz98","86agyyzhj","86ah0628r","86ah062xw","86ah1ccfe","86ah229ne","86ah27dq9","86ah2ej1f","86ah3m569","86ah4tjru","86ah4tjt5","86ah4unk4","86ah4yf5r","86ah4yfe7","86ah4ythf","86ah4yu12","86ah55ubv","86ah55uj1","86ah57dj6","86ah5vauy","86ah64x46","86ah6yh51","86ah7091g","86ah72qtt","86ah77we8","86ah7x53t","86ah7x5an","86ah7x5g4","86ah8brb6","86ah8u9cz","86ah8uahd","86ah8ubz9","86ah9tfp6","86ahbp7jw","86ahbv5a1","86ahcbmr2","86ahcbt1z","86ahcc6dk","86ahcqgq9","86ahcyqz8","86ahcyrdy","86ahcyt0b","86ahcyt0n","86ahcyt33","86ahcyt3z","86ahcyt4t","86ahcyte3","86ahcyttg","86ahd2zfk","86ahd575k","86ahehfu3","86ahfdbzb","86ahfjwnu","86ahfkxf4","86ahftj3q","86ahg3aqk","86ahgaxjr","86ahgnfyh","86ahh0kqh","86ahhehqn","86ahhehw5","86ahhf8gf","86ahhfwbg","86ahhfwcv","86ahhfwdd","86ahhfwdm","86ahhgvrw","86ahhgw0g","86ahhgwap","86ahjrm7y","86ahjrmda","86ahjrme2","86ahjrmum","86ahjrmxr","86ahjrnun","86ahjrrmb","86ahjrrny","86ahjrrp1","86ahjrru9","86ahjrrvc","86ahjrt76","86ahk82k0","86ahkhep4","86ahkj9aq","86ahkjaga","86ahkpqr3","86ahmj06e","86ahmpc4a","86ahmpd2y","86ahnkqq2","86ahnm0qh","86ahpf7a4","86ahq2mkq","86ahqedpn","86ahqetdb","86aht0mxw","86aht96qp","86ahtkfw9","86ahtu4ee","86ahtu4wt","86ahutvrw","86ahuxb8z","86ahuxbkg","86ahuxcpp","86ahuyh2p","86ahvanmr","86ahwh5by","86ahwpjm0","86ahwpk7j","86ahwqvqm","86ahx2a1a","86ahx2abw","86ahx7enw","86ahxkq2q","86ahxktvz","86ahykktr","86aj03v7a","86aj07xqd","86aj1dbva","86aj2r0eb","86aj3d6t2","86aj43r3g","86aj6z2vq","86aj7fyxe","86aj7m882","86aj88xyq","86aj88y0g","86aj8qyb5","86aj8r4v9","86aj8rrby","86aj95ect","86aj9y99z","86aja0c98","86ajbzuw7","86ajc3028","86ajc48me","86ajc819q","86ajchge6","86ajck5fy","86ajcu30y","86ajcu31k","86ajd1cev","86ajd1k1u","86ajd2txy","86ajd55ue","86ajdan3w","86ajdq03f","86ajdr67d","86ajf0307","86ajf6h8t","86ajf7912","86ajfnnkf","86ajfyxe6","86ajgdwck","86ajgtxg8","86ajgwzdg","86ajjeh8u","86ajjrmgt","86ajjru0a","86ajjv1vz","86ajk3r9u","86ajkkjan","86ajkp1kz","86ajkp44n","86ajmf28h","86ajn4m6b","86ajn7kwj","86ajpdn8h","86ajqbq5d","86ajqcjv9","86ajqq5n5","86ajqrp3c","86ajrp4ku","86ajtgp7d","86ajttyx3","86aju1va0","86ajv7kxp","86ajwe04w","86ajwh56v","86ajy8qdm","86ajyngta","86ajz3kqy","86ajz6x99","86ak0ak2c","86ak1p2xq","86ak1qqg7","86ak2th5x","86ak356r1","86ak35n63","86ak41phv","86ak4tcy7","86ak5m71g","86ak75uvx","86ak75vxu","86ak7rzvz","86ak7t0zk","86ak7t1v0","86ak88r6c","86ak88u4g","86ak88xjy","86ak8mcq5","86ak9345z","86ak936jx","86ak93ay6","86ak93bee","86akaprx7","86akapypv","86akat6af","86akau9ze","86akaucj8","86akbf39j","86akbfv1r","86akbgygq","86akca42r","86akdg6uw","86akdh86j","86akdhuz8","86ake7bg3","86akehzb6","86akf0xhj","86akfn6ah","86akfn7wk","86akfzj8d","86akg0epg","86akga9fh","86akgaam8","86akgz5an","86akhcub8","86akhcv0b","86akhcytz","86akhv9qj","86akhvdmh","86akhvern","86akhvfpr","86akj8def","86akja65p","86akk654g","86akk65qq","86akkezrd","86akkf005","86akknzzm","86akm4ev2","86akm6ftj","86akmzn60","86akmznb0","86akn1h3x","86akna9m1","86aknaa43","86aknak2z","86aknakjk","86aknav01","86akncbuk","86aknh52t","86akp3d2m","86akpcymh","86akpdx3e","86akpkmm9","86akpkym3","86akpuvj7","86akpvnfn","86akq4bdk","86akq7mfe","86akqd2w6","86akqd84v","86akqd8k0","86akqfk0b","86akqg4ff","86akqgh1u","86akr0bg4","86akr73g9","86akrc31y","86akrc320","86akrc3k5","86akrcgpn","86akrcp5t","86akrcp5z","86akrcp62","86akrcp63","86akrcp65","86akrcpbh","86akrcvqr","86akrcvr8"];
+
+const INTERVALO_MIN_SEG = 30, AUTO_MIN = 5, COMENT_TTL_H = 24 * 7;   // comentário novo muda o date_updated da tarefa (testado)
+const K = { token: "fila-token", hist: "fila-hist-", snap: "fila-snap-", com: "fila-com-", cores: "fila-esp", extras: "fila-extras-", filtro: "fila-filtro" };
+const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+
+/* ───────── API do ClickUp (só leitura) ───────── */
+let TOKEN = ls.get(K.token, null), EU = null;
+const espera = ms => new Promise(r => setTimeout(r, ms));
+let ativos = 0; const filaEspera = [];
+async function vaga() { if (ativos < 3) { ativos++; return; } await new Promise(r => filaEspera.push(r)); ativos++; }
+function libera() { ativos--; const r = filaEspera.shift(); if (r) r(); }
+class ErroAuth extends Error {}
+async function api(path, params) {
+  const qs = params ? "?" + params.map(([k, v]) => encodeURIComponent(k) + "=" + encodeURIComponent(v)).join("&") : "";
+  for (let t = 0; t < 6; t++) {
+    await vaga();
+    let r;
+    try { r = await fetch("https://api.clickup.com/api/v2" + path + qs, { headers: { Authorization: TOKEN } }); }
+    catch (e) { libera(); if (t < 2) { await espera(2000); continue; } throw e; }
+    libera();
+    if (r.status === 401 || r.status === 403) throw new ErroAuth("auth");
+    if (r.status === 429) { progresso("ClickUp pediu uma pausa, continuando em instantes…"); await espera(15000 + t * 5000); continue; }
+    if (r.status >= 500) { await espera(2000 + t * 3000); continue; }
+    if (!r.ok) throw new Error("http " + r.status);
+    return r.json();
+  }
+  throw new Error("falhou: " + path);
+}
+async function tarefas(extra, rotulo) {
+  let out = [];
+  for (let p = 0; p <= 30; p++) {
+    progresso(`${rotulo} · página ${p + 1}`);
+    const r = await api(`/team/${TEAM}/task`, [["page", p], ["subtasks", "true"], ...extra]);
+    out = out.concat(r.tasks || []);
+    if (r.last_page || (r.tasks || []).length < 100) break;
+  }
+  return out;
+}
+
+/* ───────── Datas (America/Sao_Paulo, sem horário de verão) ───────── */
+const diaSP = ms => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(ms));
+const inicioSP = dia => Date.parse(dia + "T00:00:00-03:00");
+const diasEntre = (a, b) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 86400000);
+const pubDe = t => { const c = (t.custom_fields || []).find(c => c.id === F_PUB && c.value); return c ? Number(c.value) : null; };
+
+/* ───────── Montagem da fila (mesmas regras do protótipo/especificação) ───────── */
+async function montarFila() {
+  const me = EU.id, hoje = diaSP(Date.now()), h0 = inicioSP(hoje);
+  const lo = h0 - DIAS_ATRAS * 864e5, hi = h0 + (DIAS_FRENTE + 1) * 864e5;
+  const stDe = t => (t.status.status || "").toLowerCase();
+
+  // status e cores dos espaços (1 chamada, guardada por 1 dia); o espaço Clientes define a cor quando o nome se repete
+  let esp = ls.get(K.cores, null);
+  if (!esp || !esp.todos || Date.now() - esp.em > 864e5) {
+    progresso("Lendo status do ClickUp");
+    const spaces = ((await api(`/team/${TEAM}/space`)).spaces || []).sort((a, b) => (b.id === SPACE_CLIENTES) - (a.id === SPACE_CLIENTES));
+    const m = {};
+    spaces.forEach(sp => (sp.statuses || []).forEach(x => { const k = x.status.toLowerCase(); if (!m[k]) m[k] = x.color; }));
+    esp = { em: Date.now(), m, todos: Object.keys(m) }; ls.set(K.cores, esp);
+  }
+  // janela de datas só nas etapas de vídeo: etapas anteriores só entram se ela é responsável hoje (vêm na 2ª busca)
+  const janela = await tarefas([["custom_fields", JSON.stringify([{ field_id: F_PUB, operator: "RANGE", value: [lo, hi] }])],
+    ...[...ESCANEAR].map(s => ["statuses[]", s])], "Lendo tarefas de vídeo");
+  // atribuídas: filtrada pelos status abertos; 1x por dia lê tudo para aprender status próprios de listas
+  const extras = ls.get(K.extras + me, { em: 0, st: [] });
+  const completa = Date.now() - extras.em > 864e5;
+  const abertos = [...new Set([...esp.todos, ...ESCANEAR, ...STATUS_LISTAS, ...extras.st])].filter(s => !FECHADOS.has(s) && s !== "complete");
+  const atribuidas = await tarefas([["assignees[]", me], ...(completa ? [] : abertos.map(s => ["statuses[]", s]))],
+    completa ? "Revisão diária das tarefas atribuídas" : "Lendo tarefas atribuídas");
+  if (completa) {
+    const novos = new Set(extras.st);
+    atribuidas.forEach(t => { const s = stDe(t); if (!FECHADOS.has(s) && !abertos.includes(s)) novos.add(s); });
+    ls.set(K.extras + me, { em: Date.now(), st: [...novos] });
+  }
+  const porId = new Map(); [...janela, ...atribuidas].forEach(t => porId.set(t.id, t));
+  const idsJanela = new Set(janela.map(t => t.id));
+  const ativas = [...porId.values()].filter(t => !FECHADOS.has(stDe(t)));
+
+  // memória de "já foi responsável"
+  const hist = ls.get(K.hist + me, null) || Object.fromEntries((me === ISABELLE ? SEED_ISABELLE : []).map(id => [id, "seed"]));
+  for (const t of porId.values()) if ((t.assignees || []).some(a => a.id === me) && !hist[t.id]) hist[t.id] = hoje;
+  ls.set(K.hist + me, hist);
+
+  const motivosBase = t => {
+    const resp = (t.assignees || []).some(a => a.id === me), mot = [];
+    if (resp) mot.push("responsável"); else if (hist[t.id]) mot.push("já foi responsável");
+    if (!resp && (t.watchers || []).some(w => w.id === me)) mot.push("seguidora");
+    if ((t.creator || {}).id === me) mot.push("criou");
+    return mot;
+  };
+  // comentários: só nas tarefas de vídeo que dependem deles para entrar (sem outro motivo) — poupa chamadas no celular
+  const cacheC = ls.get(K.com + me, {}), novoCache = {};
+  const ler = ativas.filter(t => ESCANEAR.has(stDe(t)) && idsJanela.has(t.id) && !motivosBase(t).length);
+  let feitos = 0;
+  const coment = {};
+  await Promise.all(ler.map(async t => {
+    const c = cacheC[t.id];
+    if (c && c.u === t.date_updated && Date.now() - c.em < COMENT_TTL_H * 36e5) { coment[t.id] = c.i; novoCache[t.id] = c; return; }
+    try {
+      const cs = (await api(`/task/${t.id}/comment`)).comments || [];
+      const dela = cs.filter(c => (c.user || {}).id === me);
+      const mencao = cs.filter(c => (c.user || {}).id !== me && (c.comment || []).some(p => p && (p.user || {}).id === me));
+      const info = dela.length || mencao.length ? { qtd: dela.length, mencionada: mencao.length, link: dela.some(c => (c.comment_text || "").includes("http")) } : null;
+      coment[t.id] = info; novoCache[t.id] = { u: t.date_updated, em: Date.now(), i: info };
+    } catch (e) { if (e instanceof ErroAuth) throw e; }
+    progresso(`Lendo comentários · ${++feitos}/${ler.length}`);
+  }));
+  ls.set(K.com + me, novoCache);
+
+  const itens = [];
+  for (const t of ativas) {
+    const resp = (t.assignees || []).some(a => a.id === me), mot = motivosBase(t);
+    const c = coment[t.id];
+    if (c) { if (c.qtd) mot.push(c.link ? "enviou link" : "comentou"); if (c.mencionada) mot.push("mencionada"); }
+    if (!mot.length) continue;
+    const st = stDe(t), outros = (t.assignees || []).filter(a => a.id !== me);
+    const pub = pubDe(t);
+    let faixa, dias = null;
+    if (pub == null) faixa = "revisar";
+    else {
+      dias = diasEntre(hoje, diaSP(pub));
+      faixa = dias < -DIAS_ATRAS ? "revisar" : dias < 0 ? "atrasado" : dias === 0 ? "hoje" : dias <= 3 ? "limite" : "proximos";
+    }
+    let etapa = ACAO.has(st) ? "dela" : AGUARDANDO.has(st) ? "aguardando" : PRONTO.has(st) ? "pronto" : "outra";
+    if (etapa === "outra" && !resp) continue;
+    if (etapa === "dela" && !resp && outros.length && !STATUS_APROVAR.has(st)) etapa = "repassada";
+    itens.push({ id: t.id, nome: t.name, url: t.url, cliente: (t.folder || {}).name || (t.list || {}).name,
+      status: st, cor: t.status.color, etapa, pub, dias, faixa, motivo: mot, outros: outros.map(a => a.username) });
+  }
+
+  const statusCores = { ...esp.m };
+  for (const t of porId.values()) { const k = stDe(t); if (!statusCores[k]) statusCores[k] = t.status.color; }
+  return { geradoEm: Date.now(), hoje, statusCores, itens };
+}
+
+/* ───────── Visual (portado do protótipo) ───────── */
+const FAIXAS = [
+  { k: "hoje", t: "Hoje", tag: "Urgente", regra: "Publica hoje.", bg: "var(--danger-bg)", fg: "var(--danger-fg)" },
+  { k: "atrasado", t: "Atrasados", tag: "Passou da data", regra: "Publicação já passou e a tarefa segue aberta.", bg: "var(--danger-fg)", fg: "#fff" },
+  { k: "limite", t: "Até 3 dias", tag: "No limite", regra: "O ideal é entregar aqui.", bg: "var(--warn-bg)", fg: "var(--warn-fg)" },
+  { k: "proximos", t: "Próximos", tag: "Por data", regra: "A partir de 4 dias adiante, por data de publicação.", bg: "var(--neutral-bg)", fg: "var(--text-muted)" },
+];
+const NIVEIS = [
+  { n: 1, t: "Aprovar vídeo", desc: "Revisão interna (Isa), pode voltar", st: ["aprovar vídeo (isa)", "aprovar video"] },
+  { n: 2, t: "Correção", desc: "Voltou para ajuste", st: ["corrigir vídeo", "corrigir edição", "ajuste na plataforma"] },
+  { n: 3, t: "Editar", desc: "Edição a fazer", st: ["editar vídeo", "editar video"] },
+  { n: 4, t: "Material", desc: "Pedir material para editar", st: ["solicitar material (sup)", "solicitação de material"] },
+  { n: 5, t: "Delegar", desc: "Ainda não começou", st: ["delegar vídeo", "delegar video"] },
+  { n: 6, t: "Com o cliente", desc: "Só volta se pedirem ajuste", st: ["aguardando aprovação", "mandar para aprovação", "aprv client/agd post"] },
+  { n: 7, t: "Etapas anteriores", desc: "Roteiro, gravação, copy… com você hoje", st: [], cor: "#87909e" },
+];
+const nivel = s => NIVEIS.find(n => n.st.includes(s)) || NIVEIS[NIVEIS.length - 1];
+const MOTIVO = {
+  "já foi responsável": { t: "Responsável removida", c: "alerta", d: "Você já foi responsável; a responsabilidade foi removida (às vezes pelo bot)." },
+  "seguidora": { t: "Segue a tarefa", c: "", d: "Você segue a tarefa no ClickUp (fica assim quando é removida de responsável, comenta ou é mencionada)." },
+  "mencionada": { t: "Mencionada", c: "", d: "Alguém mencionou você num comentário (ex.: delegação)." },
+  "enviou link": { t: "Enviou link", c: "", d: "Você comentou com um link (ex.: vídeo editado/pronto)." },
+  "comentou": { t: "Comentou", c: "", d: "Você comentou na tarefa." },
+  "criou": { t: "Criou", c: "", d: "Você criou a tarefa." },
+};
+let dados = null, filtro = ls.get(K.filtro, "dela"), sel = null, selSt = null, CORES = {}, MUDANCAS = {};
+
+const hexOk = c => /^#[0-9a-f]{6}$/i.test(c || "") ? c : "#87909e";
+const contraste = hex => { const h = hexOk(hex).slice(1); const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
+  .map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return (.2126 * r + .7152 * g + .0722 * b) > .4 ? "#1c1917" : "#ffffff"; };
+const corNivel = n => hexOk(n.cor || CORES[n.st[0]]);
+const scVars = c => `--sc:${hexOk(c)};--sc-fg:${contraste(c)}`;
+const pubN = i => i.pub == null ? Infinity : i.pub;
+const ordenar = (lst, k) => lst.slice().sort((a, b) => {
+  const na = nivel(a.status).n, nb = nivel(b.status).n, da = pubN(a) - pubN(b) || 0;
+  return k === "proximos" ? (da || na - nb) : (na - nb || da);
+});
+const porData = (a, b) => (pubN(a) - pubN(b)) || 0;
+const fmt = ms => { const d = new Date(ms), o = { timeZone: "America/Sao_Paulo" };
+  return { dia: d.toLocaleDateString("pt-BR", { ...o, day: "2-digit" }), mes: d.toLocaleDateString("pt-BR", { ...o, month: "short" }).replace(".", ""),
+    curta: d.toLocaleDateString("pt-BR", { ...o, day: "2-digit", month: "2-digit" }) }; };
+const quando = n => n === 0 ? "hoje" : n === 1 ? "amanhã" : n < 0 ? `há ${-n} dia${n === -1 ? "" : "s"}` : n >= 4 ? `${n} dias adiante` : `em ${n} dias`;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const linkOk = u => /^https:\/\//.test(u || "") ? u : "#";
+const visivel = i => sel ? (nivel(i.status).n === sel && (!selSt || i.status === selSt)) : (filtro === "tudo" || i.etapa === "dela");
+const $ = id => document.getElementById(id);
+
+function listaFiltrada() {
+  const nv = NIVEIS.find(n => n.n === sel);
+  const lst = dados.itens.filter(i => i.faixa !== "revisar" && visivel(i)).sort(porData);
+  return `<section class="faixa" id="filtro">
+    <div class="faixa-head"><h2>P${nv.n} · ${nv.t}${selSt ? ` · ${esc(selSt)}` : ""}</h2><span class="regra">Por data de publicação</span><span class="n">${lst.length}</span></div>
+    ${lst.length ? lst.map(i => card(i, FAIXAS.find(f => f.k === i.faixa))).join("") : `<div class="vazio">Nenhuma tarefa neste status.</div>`}
+  </section>`;
+}
+function card(i, f) {
+  const d = fmt(i.pub), nv = nivel(i.status), cor = i.cor || CORES[i.status];
+  const tags = i.motivo.filter(m => m !== "responsável" && MOTIVO[m]).map(m => `<span class="tag ${MOTIVO[m].c}" title="${MOTIVO[m].d}">${MOTIVO[m].t}</span>`);
+  const resp = i.motivo.includes("responsável");
+  const m = MUDANCAS[i.id];
+  const mud = !m ? "" : m.tipo === "nova" ? `<span class="mud">Nova</span>`
+    : `<span class="mud st">${m.tipo === "status" ? `Era: ${esc(m.de)}` : `Data mudou: era ${esc(m.de)}`}</span>`;
+  return `<article class="card ${m ? "destaque" : ""}" style="--u-bg:${f.bg};--u-fg:${f.fg};${scVars(cor)}">
+    <div class="data"><span class="d">${d.dia}</span><span class="q">${d.mes}</span></div>
+    <div class="corpo">
+      <div class="stline"><span class="stbadge"><span class="pn">P${nv.n}</span>${esc(i.status)}</span>${mud}</div>
+      <div class="cliente">${esc(i.cliente)} · <span class="q">${quando(i.dias)}</span></div>
+      <div class="nome">${esc(i.nome)}</div>
+      ${tags.length || i.outros.length ? `<div class="meta">${tags.join("")}${i.outros.length ? `<span>${resp ? "com" : "hoje com"} ${esc(i.outros.join(", "))}</span>` : resp ? "" : `<span>sem responsável</span>`}</div>` : ""}
+    </div>
+    <div class="acao"><a class="btn" href="${esc(linkOk(i.url))}" target="_blank" rel="noopener" aria-label="Abrir no ClickUp: ${esc(i.nome)}"><span class="bt">Abrir no ClickUp</span> ↗</a></div>
+  </article>`;
+}
+function secao(f) {
+  const lst = ordenar(dados.itens.filter(i => i.faixa === f.k && visivel(i)), f.k);
+  return `<section class="faixa" id="${f.k}" style="--u-bg:${f.bg};--u-fg:${f.fg}">
+    <div class="faixa-head"><h2>${f.t}</h2><span class="tag-u">${f.tag}</span><span class="regra">${f.regra}</span><span class="n">${lst.length}</span></div>
+    ${lst.length ? lst.map(i => card(i, f)).join("") : `<div class="vazio">Nada nesta faixa${sel ? " neste status" : filtro === "dela" ? " com você agora" : ""}.</div>`}
+  </section>`;
+}
+function revisar() {
+  const lst = dados.itens.filter(i => i.faixa === "revisar" && visivel(i));
+  if (!lst.length) return "";
+  return `<details class="revisar"><summary>Antigas para revisar <small>${lst.length} tarefas abertas com data vencida há mais de 7 dias ou sem data. Provavelmente esquecidas como responsável.</small></summary>
+    <div class="lista-rev">${lst.map(i => `<div class="rev" style="${scVars(i.cor || CORES[i.status])}"><span class="dd">${i.pub != null ? fmt(i.pub).curta : "sem data"}</span>
+      <span class="nm">${esc(i.nome)}<small><i></i>${esc(i.cliente)} · ${esc(i.status)}</small></span>
+      <a href="${esc(linkOk(i.url))}" target="_blank" rel="noopener">Abrir ↗</a></div>`).join("")}</div></details>`;
+}
+function render() {
+  if (!dados) return;
+  document.querySelectorAll(".seg").forEach(b => b.setAttribute("aria-pressed", !sel && b.dataset.f === filtro));
+  const itens = dados.itens, ativosI = itens.filter(i => i.faixa !== "revisar");
+  $("resumo").innerHTML = FAIXAS.map(f =>
+    `<a class="chip" href="#${f.k}" style="--u-bg:${f.bg};--u-fg:${f.fg}">${f.t} <b>${itens.filter(i => i.faixa === f.k && visivel(i)).length}</b></a>`).join("");
+  $("niveis").innerHTML = NIVEIS.map(n => {
+    const q = ativosI.filter(i => nivel(i.status).n === n.n).length;
+    return `<button type="button" class="nv" data-n="${n.n}" aria-pressed="${sel === n.n}" ${q ? "" : "disabled"}
+      title="${q ? `Mostrar só ${n.t}` : "Nenhuma tarefa neste nível"}" style="${scVars(corNivel(n))}">
+      <span class="nv-top"><span class="pn">P${n.n}</span><span class="nv-q">${q}</span></span>
+      <span class="nv-t">${n.t}</span><span class="nv-d">${n.desc}</span></button>`;
+  }).join("");
+  const nsel = sel && NIVEIS.find(n => n.n === sel), info = $("selinfo");
+  info.hidden = !nsel;
+  if (nsel) {
+    const cont = {};
+    ativosI.filter(i => nivel(i.status).n === sel).forEach(i => { cont[i.status] = (cont[i.status] || 0) + 1; });
+    const sts = Object.keys(cont);
+    const chips = sts.length > 1 ? `<span class="stchips" role="group" aria-label="Status do nível">${sts.map(s =>
+      `<button type="button" class="stchip" data-st="${esc(s)}" aria-pressed="${selSt === s}" style="${scVars(CORES[s])}">${esc(s)} <b>${cont[s]}</b></button>`).join("")}</span>` : "";
+    info.innerHTML = `<span>Mostrando só <b>P${nsel.n} · ${nsel.t}</b> (${ativosI.filter(i => nivel(i.status).n === sel).length}), por data de publicação</span>${chips}<button type="button" class="limpar" id="limpar-nivel">Mostrar todos</button>`;
+  }
+  $("fila").innerHTML = sel ? listaFiltrada() + revisar()
+    : `<div class="duo">${secao(FAIXAS[0])}${secao(FAIXAS[1])}</div>` + FAIXAS.slice(2).map(secao).join("") + revisar();
+}
+$("niveis").addEventListener("click", e => {
+  const b = e.target.closest(".nv"); if (!b || b.disabled) return;
+  const n = Number(b.dataset.n); sel = sel === n ? null : n; selSt = null; render();
+});
+$("selinfo").addEventListener("click", e => {
+  if (e.target.closest("#limpar-nivel")) { sel = null; selSt = null; render(); return; }
+  const c = e.target.closest(".stchip"); if (c) { selSt = selSt === c.dataset.st ? null : c.dataset.st; render(); }
+});
+document.querySelectorAll(".seg").forEach(b => b.addEventListener("click", () => {
+  sel = null; selSt = null; filtro = b.dataset.f; ls.set(K.filtro, filtro); render();
+}));
+
+/* ───────── Atualização ───────── */
+const btn = $("btn-atualizar"), btnTxt = $("btn-atualizar-txt");
+const hora = ms => new Date(ms).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+let liberaEm = 0, timerBotao = null, lendo = false;
+function aviso(txt, tipo) { const el = $("aviso"); el.className = "aviso" + (tipo ? " " + tipo : ""); el.textContent = txt; el.hidden = !txt; }
+function progresso(txt) { if (lendo) $("gerado").textContent = txt; }
+function diff(antes, depois) {
+  const ant = new Map(antes.itens.map(i => [i.id, i])), out = {};
+  for (const i of depois.itens) {
+    if (i.faixa === "revisar") continue;
+    const a = ant.get(i.id);
+    if (!a) out[i.id] = { tipo: "nova" };
+    else if (a.status !== i.status) out[i.id] = { tipo: "status", de: a.status };
+    else if (a.pub !== i.pub) out[i.id] = { tipo: "data", de: a.pub != null ? fmt(a.pub).curta : "sem data" };
+  }
+  const saiu = antes.itens.filter(a => a.faixa !== "revisar" && !depois.itens.some(i => i.id === a.id && i.faixa !== "revisar")).length;
+  return { out, saiu };
+}
+function aplicar(j, comparar) {
+  let resumo = null;
+  if (comparar && dados) {
+    const d = diff(dados, j); MUDANCAS = d.out;
+    const c = Object.values(d.out), n = c.filter(x => x.tipo === "nova").length,
+      s = c.filter(x => x.tipo === "status").length, dt = c.filter(x => x.tipo === "data").length;
+    const partes = [n && `${n} nova${n > 1 ? "s" : ""}`, s && `${s} mudou de status`, dt && `${dt} mudou de data`, d.saiu && `${d.saiu} saiu da fila`].filter(Boolean);
+    resumo = partes.length ? "Atualizado: " + partes.join(" · ") + ". As mudanças estão destacadas em azul." : "";
+  }
+  dados = j; CORES = j.statusCores || {};
+  $("gerado").textContent = "Atualizado " + hora(j.geradoEm);
+  render();
+  return resumo;
+}
+function travarBotao(seg) {
+  liberaEm = Date.now() + seg * 1000; clearInterval(timerBotao);
+  const tick = () => {
+    const falta = Math.ceil((liberaEm - Date.now()) / 1000);
+    if (falta <= 0) { clearInterval(timerBotao); btn.disabled = false; btnTxt.textContent = "Atualizar"; return; }
+    btn.disabled = true; btnTxt.textContent = `Aguarde ${falta}s`;
+  };
+  tick(); timerBotao = setInterval(tick, 1000);
+}
+async function atualizar(manual) {
+  if (lendo || (manual && btn.disabled)) return;
+  lendo = true; btn.disabled = true; btn.classList.add("girando"); btnTxt.textContent = "Atualizando…";
+  if (manual) aviso("");
+  try {
+    const j = await montarFila();
+    ls.set(K.snap + EU.id, j);
+    const msg = aplicar(j, !!dados);
+    if (msg) aviso(msg); else if (manual) aviso("Atualizado. Nada mudou desde a última leitura.", "neutro");
+    lendo = false; travarBotao(INTERVALO_MIN_SEG);
+  } catch (e) {
+    lendo = false;
+    if (e instanceof ErroAuth) { sair("A chave do ClickUp não vale mais (pode ter sido gerada uma nova). Entre de novo."); return; }
+    aviso("Não consegui atualizar. Confira a internet e tente de novo.", "erro");
+    btn.disabled = false; btnTxt.textContent = "Atualizar";
+    if (dados) $("gerado").textContent = "Atualizado " + hora(dados.geradoEm);
+  } finally { btn.classList.remove("girando"); }
+}
+btn.addEventListener("click", () => atualizar(true));
+setInterval(() => { if (EU && document.visibilityState === "visible") atualizar(false); }, AUTO_MIN * 60000);
+document.addEventListener("visibilitychange", () => {
+  if (EU && document.visibilityState === "visible" && dados && Date.now() - dados.geradoEm > AUTO_MIN * 60000) atualizar(false);
+});
+
+/* ───────── Login ───────── */
+function mostrar(tela) { $("tela-login").hidden = tela !== "login"; $("tela-fila").hidden = tela !== "fila"; }
+function sair(msg) {
+  if (EU) { ls.del(K.snap + EU.id); ls.del(K.com + EU.id); }   // a memória de "já foi responsável" fica no aparelho
+  ls.del(K.token); TOKEN = null; EU = null; dados = null; MUDANCAS = {};
+  $("token").value = ""; const er = $("erro-login"); er.textContent = msg || ""; er.hidden = !msg; mostrar("login");
+}
+$("btn-sair").addEventListener("click", () => sair());
+async function entrar(token, silencioso) {
+  TOKEN = token;
+  const u = (await api("/user")).user;
+  const times = (await api("/team")).teams || [];
+  if (!times.some(t => String(t.id) === TEAM)) throw new Error("time");
+  EU = { id: u.id, nome: u.username || u.email };
+  ls.set(K.token, token);
+  const primeiro = (EU.nome || "").split(" ")[0];
+  $("titulo").textContent = EU.id === ISABELLE ? "Fila da Isabelle" : `Fila de ${primeiro}`;
+  document.title = $("titulo").textContent;
+  $("quem").textContent = EU.nome;
+  mostrar("fila");
+  const snap = ls.get(K.snap + EU.id, null);
+  if (snap) aplicar(snap, false);
+  atualizar(false);
+}
+$("form-login").addEventListener("submit", async e => {
+  e.preventDefault();
+  const v = $("token").value.trim(), b = $("btn-entrar"), er = $("erro-login");
+  er.hidden = true; b.disabled = true; b.textContent = "Conferindo…";
+  try { await entrar(v); }
+  catch (err) {
+    TOKEN = null;
+    er.textContent = err instanceof ErroAuth ? "Essa chave não foi aceita pelo ClickUp. Copie de novo em Configurações → Apps." :
+      err.message === "time" ? "Essa conta não tem acesso ao ClickUp da IV Agency." : "Não consegui falar com o ClickUp. Confira a internet e tente de novo.";
+    er.hidden = false;
+  } finally { b.disabled = false; b.textContent = "Entrar"; }
+});
+if (TOKEN) entrar(TOKEN).catch(e => sair(e instanceof ErroAuth ? "A chave do ClickUp não vale mais. Entre de novo." : "Não consegui falar com o ClickUp. Entre de novo."));
+else mostrar("login");
+</script>
+</body>
+</html>
